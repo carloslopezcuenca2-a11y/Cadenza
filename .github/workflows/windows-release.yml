@@ -1,0 +1,58 @@
+name: Build Cadenza for Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Cadenza
+        uses: actions/checkout@v4
+
+      - name: Clone JUCE 8.0.13
+        run: git clone --depth 1 --branch 8.0.13 https://github.com/juce-framework/JUCE.git lib/JUCE
+
+      - name: Install vcpkg and FluidSynth
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$env:RUNNER_TEMP\vcpkg"
+          & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+          "$env:RUNNER_TEMP\vcpkg\vcpkg.exe" install fluidsynth:x64-windows
+          "VCPKG_ROOT=$env:RUNNER_TEMP\vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Setup Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Configure Release
+        shell: pwsh
+        run: |
+          cmake -S . -B build-release -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DVCPKG_APPLOCAL_DEPS=ON `
+            -DCADENZA_BUILD_TESTS=OFF
+
+      - name: Build Cadenza
+        run: cmake --build build-release --target Cadenza style-probe sty-to-cstyle style-scan
+
+      - name: Package application
+        shell: pwsh
+        run: |
+          ./scripts/package.ps1 -BuildDir build-release -Zip
+
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cadenza-Windows
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
