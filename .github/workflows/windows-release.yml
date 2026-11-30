@@ -17,13 +17,15 @@ jobs:
       - name: Clone JUCE 8.0.13
         run: git clone --depth 1 --branch 8.0.13 https://github.com/juce-framework/JUCE.git lib/JUCE
 
+
       - name: Install vcpkg and FluidSynth
         shell: pwsh
         run: |
           git clone https://github.com/microsoft/vcpkg.git "$env:RUNNER_TEMP\vcpkg"
           & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
-          "$env:RUNNER_TEMP\vcpkg\vcpkg.exe" install fluidsynth:x64-windows
+          & "$env:RUNNER_TEMP\vcpkg\vcpkg.exe" install fluidsynth:x64-windows
           "VCPKG_ROOT=$env:RUNNER_TEMP\vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Append
+
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
