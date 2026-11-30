@@ -33,15 +33,28 @@ jobs:
       - name: Setup Ninja
         uses: seanmiddleditch/gha-setup-ninja@v5
 
+
       - name: Configure Release
         shell: pwsh
         run: |
+          $fluidDir = "$env:VCPKG_ROOT/installed/x64-windows/share/fluidsynth"
+
+          if (!(Test-Path "$fluidDir/FluidSynthConfig.cmake")) {
+            throw "FluidSynthConfig.cmake not found at $fluidDir"
+          }
+
           cmake -S . -B build-release -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DFluidSynth_DIR=$fluidDir" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
             -DVCPKG_APPLOCAL_DEPS=ON `
             -DCADENZA_BUILD_TESTS=OFF
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "CMake configuration failed"
+          }
+
 
       - name: Build Cadenza
         run: cmake --build build-release --target Cadenza style-probe sty-to-cstyle style-scan
