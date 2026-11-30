@@ -34,18 +34,29 @@ jobs:
         uses: seanmiddleditch/gha-setup-ninja@v5
 
 
+
       - name: Configure Release
         shell: pwsh
         run: |
-          $fluidDir = "$env:VCPKG_ROOT/installed/x64-windows/share/fluidsynth"
+          $vcpkgRoot = Join-Path $env:RUNNER_TEMP "vcpkg"
+          $fluidDir = Join-Path $vcpkgRoot "installed/x64-windows/share/fluidsynth"
+          $toolchain = Join-Path $vcpkgRoot "scripts/buildsystems/vcpkg.cmake"
 
-          if (!(Test-Path "$fluidDir/FluidSynthConfig.cmake")) {
-            throw "FluidSynthConfig.cmake not found at $fluidDir"
+          Write-Host "Using vcpkg: $vcpkgRoot"
+          Write-Host "Using FluidSynth: $fluidDir"
+
+          if (!(Test-Path $toolchain)) {
+            throw "vcpkg toolchain not found: $toolchain"
           }
 
-          cmake -S . -B build-release -G Ninja `
+          if (!(Test-Path "$fluidDir/FluidSynthConfig.cmake")) {
+            Get-ChildItem "$vcpkgRoot/installed/x64-windows" -Recurse -Filter "*FluidSynth*Config*.cmake"
+            throw "FluidSynth CMake config not found"
+          }
+
+          & cmake -S . -B build-release -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
-            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DCMAKE_TOOLCHAIN_FILE=$toolchain" `
             "-DFluidSynth_DIR=$fluidDir" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
             -DVCPKG_APPLOCAL_DEPS=ON `
@@ -54,6 +65,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "CMake configuration failed"
           }
+
 
 
       - name: Build Cadenza
