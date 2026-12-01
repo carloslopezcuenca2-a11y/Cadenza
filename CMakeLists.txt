@@ -283,34 +283,26 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lib/JUCE/CMakeLists.txt")
             JUCE_PLUGINHOST_VST3=1
     )
 
-    # Optional ASIO (low-latency, bypasses the Windows audio stack). The Steinberg
-    # ASIO SDK is proprietary and cannot be bundled, so ASIO turns on automatically
-    # only when the SDK is present. Drop it at lib/asiosdk, or pass -DASIO_SDK_DIR=<path>.
-    set(ASIO_SDK_DIR "" CACHE PATH "Path to the Steinberg ASIO SDK root (contains common/iasiodrv.h)")
-    if(NOT ASIO_SDK_DIR)
-        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lib/asiosdk/common/iasiodrv.h")
-            set(ASIO_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/asiosdk")
-        else()
-            # Find the SDK anywhere under lib/ regardless of the extracted folder name.
-            file(GLOB_RECURSE _asio_hdr "${CMAKE_CURRENT_SOURCE_DIR}/lib/*/common/iasiodrv.h")
-            if(_asio_hdr)
-                list(GET _asio_hdr 0 _asio_first)
-                get_filename_component(_asio_common "${_asio_first}" DIRECTORY)
-                get_filename_component(ASIO_SDK_DIR "${_asio_common}" DIRECTORY)
-            endif()
-        endif()
-    endif()
-    if(MSVC AND ASIO_SDK_DIR AND EXISTS "${ASIO_SDK_DIR}/common/iasiodrv.h")
-        message(STATUS "Cadenza: ASIO SDK found (${ASIO_SDK_DIR}) -> ASIO ENABLED")
-        target_compile_definitions(Cadenza PRIVATE JUCE_ASIO=1)
-        target_include_directories(Cadenza PRIVATE
-            "${ASIO_SDK_DIR}/common"
-            "${ASIO_SDK_DIR}/host"
-            "${ASIO_SDK_DIR}/host/pc")
+
+
+    # Enable ASIO audio backend on Windows.
+    # JUCE 8.0.13 includes the required ASIO sources and headers.
+    if(MSVC)
+        message(STATUS "Cadenza: JUCE ASIO backend ENABLED")
+    
+        target_compile_definitions(Cadenza PRIVATE
+            JUCE_ASIO=1
+            JUCE_ASIO_USE_EXTERNAL_SDK=0
+        )
     else()
-        message(STATUS "Cadenza: ASIO SDK not found -> ASIO disabled "
-                       "(set ASIO_SDK_DIR or place it at lib/asiosdk to enable)")
+        message(STATUS "Cadenza: ASIO only available on Windows")
     endif()
+
+
+
+
+
+
 
     if(CADENZA_HAVE_FLUIDSYNTH)
         target_compile_definitions(Cadenza PRIVATE CADENZA_HAVE_FLUIDSYNTH=1)
